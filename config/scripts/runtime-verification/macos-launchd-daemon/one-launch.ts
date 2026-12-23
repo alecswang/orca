@@ -115,9 +115,10 @@ async function main(): Promise<void> {
   report.service = launchdService(pid)
   report.executable = codeIdentity(pid).executable
   if (spec.terminal) await session.openShell('kept')
-  const hostPid = JSON.parse(readFileSync(join(dir, 'pty-host-v2.pid'), 'utf8')).pid
+  const hostFile = join(dir, 'pty-host-v2.pid')
+  const hostPid = existsSync(hostFile) ? JSON.parse(readFileSync(hostFile, 'utf8')).pid : 999999
   report.ran = commandLine(pid).includes('orca-internal-child') ? 'bun' : 'node'
-  report.host = { pid: hostPid, own: commandLine(hostPid).includes('--responsible-for-terminals') }
+  report.host = { pid: hostPid, own: isAlive(hostPid) && commandLine(hostPid).includes('--responsible-for-terminals') }
   report.command = commandLine(pid).slice(0, 80)
   if (spec.terminal) {
     await session.openShell('kept')

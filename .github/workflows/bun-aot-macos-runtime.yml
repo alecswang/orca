@@ -1,5 +1,5 @@
 name: Bun AOT macOS runtime
-on: { workflow_dispatch: { inputs: { tag: { required: true, type: string } } } }
+on: { workflow_dispatch: { inputs: { tag: { required: true, type: string }, flood: { default: '', type: string } } } }
 permissions: { contents: read }
 jobs:
   proof:
@@ -33,5 +33,9 @@ jobs:
           node $D/build-drv.mjs $B/drv.cjs
           cp $D/orchestrate.cjs $D/privacy.cjs $B/
           export PROBE_SOURCE=$PWD/$D/macos-privacy-probe.swift
+          if [ -n "${{ inputs.flood }}" ]; then
+            mkdir -p $B/hv $B/fl; cc -o $B/hv/csop $D/csop.c; cp $B/drv.cjs $D/orchestrate.fl.cjs $D/flood.cjs $D/fw.cjs $B/fl/
+            node $B/fl/fw.cjs fl $B/fl $B/released/Orca.app $B/next/Orca.app ${{ inputs.flood }}; exit 0
+          fi
           sudo mdutil -a -i off >/dev/null || true
           node $B/orchestrate.cjs privacy $B $B/released/Orca.app $B/next/Orca.app
