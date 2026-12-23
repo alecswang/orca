@@ -3,6 +3,7 @@
  * removed outside Orca), and Sleep cannot find one; it is skipped only when proven gone with no
  * terminal or chat of it left. The move's exit proof still covers every skipped one.
  */
+import { AGENT_SESSION_MOVE_PAUSE_REFUSALS } from '../../../../shared/agent-session/lifecycle/stopping/agent-session-workspace-sleep'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import type { WorkspaceSleepOutcome } from '../../../../shared/workspace/lifecycle/workspace-sleep'
 import type { WslMovePauseReason } from '../../../../shared/wsl-move/wsl-move-pause-reason'
@@ -14,7 +15,12 @@ import {
 } from './wsl-move-removed-workspace'
 
 // When several workspaces failed, the first of these names the move's reason.
-const REASON_ORDER = ['chat_unproven', 'terminal_stop', 'workspace_not_found'] as const
+const REASON_ORDER = [
+  ...AGENT_SESSION_MOVE_PAUSE_REFUSALS,
+  'chat_unproven',
+  'terminal_stop',
+  'workspace_not_found'
+] as const
 
 export async function wslMoveSleepFailures(
   outcomes: readonly WorkspaceSleepOutcome[],
@@ -28,11 +34,16 @@ export async function wslMoveSleepFailures(
   const failed = outcomes.filter(
     (outcome) => stayedAwake(outcome) && !removed.has(outcome.worktreeId)
   )
+  const unprovenChatIds = outcomes.flatMap(({ receipts }) =>
+    receipts.flatMap((receipt) => receipt.unprovenSessionIds ?? [])
+  )
+  const unproven = unprovenChatIds.length > 0 ? { unprovenChatIds } : {}
   if (failed.length === 0) {
-    return { failedWorktreeIds: [] }
+    return { failedWorktreeIds: [], ...unproven }
   }
-  const reasons = new Set(failed.map(failureReason))
+  const reasons = new Set(failed.flatMap(failureReasons))
   return {
+    ...unproven,
     failedWorktreeIds: failed.map((outcome) => outcome.worktreeId),
     pauseReason: REASON_ORDER.find((reason) => reasons.has(reason)) ?? 'other'
   }
@@ -52,12 +63,14 @@ function onlyMissing(outcome: WorkspaceSleepOutcome): boolean {
   )
 }
 
-function failureReason(outcome: WorkspaceSleepOutcome): WslMovePauseReason {
+function failureReasons(outcome: WorkspaceSleepOutcome): readonly WslMovePauseReason[] {
   if (outcome.chatFailed) {
-    return 'chat_unproven'
+    return outcome.chatMoveRefusals ?? ['chat_unproven']
   }
   if (!outcome.failure) {
-    return 'other'
+    return ['other']
   }
-  return outcome.failure === WORKSPACE_SELECTOR_NOT_FOUND ? 'workspace_not_found' : 'terminal_stop'
+  return [
+    outcome.failure === WORKSPACE_SELECTOR_NOT_FOUND ? 'workspace_not_found' : 'terminal_stop'
+  ]
 }
