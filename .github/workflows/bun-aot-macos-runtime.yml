@@ -33,4 +33,5 @@ jobs:
           node $D/build-drv.mjs $B/drv.cjs
           cp $D/orchestrate.cjs $D/privacy.cjs $B/
           export PROBE_SOURCE=$PWD/$D/macos-privacy-probe.swift
+          sudo mdutil -a -i off >/dev/null || true
           node $B/orchestrate.cjs privacy $B $B/released/Orca.app $B/next/Orca.app

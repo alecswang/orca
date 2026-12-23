@@ -144,6 +144,10 @@ async function main(): Promise<void> {
       await delay(100)
     }
     report.stopped = !isAlive(pid)
+    const t = performance.now()
+    while (isAlive(hostPid) && performance.now() - t < 90_000) await delay(100)
+    report.hostExitMs = isAlive(hostPid) ? 'still alive' : Math.round(performance.now() - t)
+    await delay(1_000)
     if (spec.probe) {
       const copy = dirname(dirname(dirname(dirname(dirname(String(report.executable))))))
       if (dirname(copy) === getMacDaemonBundleRoot(spec.userData)) {

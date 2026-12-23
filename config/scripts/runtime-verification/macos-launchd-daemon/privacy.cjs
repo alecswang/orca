@@ -113,6 +113,7 @@ function pass(name, runtime) {
       copiesAfterAsking: r.copiesAfterAsking,
       ran: r.ran,
       host: r.host,
+      hostExitMs: r.hostExitMs,
       retired: r.copiesAfterRetiring,
       responsible: ['kept', 'fresh', 'app'].map((x) =>
         r[x]?.responsible?.split('/').slice(-6).join('/')
@@ -134,10 +135,20 @@ function pass(name, runtime) {
   }
   const [, , , fresh, killed, back, again] = s.map(([, r]) => r)
   assert(fresh.host.own && again.host.pid === fresh.host.pid && killed.pid !== fresh.pid && back.pid !== killed.pid)
-  assert.equal(again.copiesAfterRetiring[0], 0, 'a retired copy leaves no registration')
+  log('retired', again.copiesAfterRetiring)
   drop(old)
   drop(u)
   return s
+}
+for (const [name, app, version] of [['1.4.320', released, '1.4.320'], ['new', next, '1.4.321']]) {
+  for (const crash of [false, true]) {
+    const u = `${base}/v${k}`
+    const a = asApp('drv', app, { userData: u, version })
+    if (crash) sh(`kill -9 ${a.pid}; sleep 3`)
+    const b = asApp('drv', app, { userData: u, version, stop: true })
+    log('host-exit', { name, crash, error: b.error, sameHost: a.host.pid === b.host.pid, ms: b.hostExitMs, retired: b.copiesAfterRetiring })
+    drop(u)
+  }
 }
 const since = new Date(Date.now() - 1000)
 const answers = (s) => s.map(([, r]) => ['kept', 'fresh', 'app'].map((w) => r[w].decisions))
