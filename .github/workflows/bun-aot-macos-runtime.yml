@@ -29,7 +29,7 @@ jobs:
             codesign --verify --deep --strict $B/$1/Orca.app
           done
           codesign -dv $B/released/Orca.app 2>&1 | grep -E 'TeamIdentifier|^Identifier'
-          find $B/next/Orca.app -name orca-terminal-host | while read -r h; do echo "$h"; codesign -dv "$h" 2>&1 | grep -E 'TeamIdentifier|^Identifier'; dwarfdump --uuid "$h" | cut -c1-60; done
+          find $B/next/Orca.app -path "*/MacOS/orca-terminal-host" | while read -r h; do echo "$h"; codesign -dv "$h" 2>&1 | grep -E 'TeamIdentifier|^Identifier'; dwarfdump --uuid "$h" | cut -c1-60; done
           node $D/build-drv.mjs $B/drv.cjs
           cp $D/orchestrate.cjs $D/privacy.cjs $B/
           export PROBE_SOURCE=$PWD/$D/macos-privacy-probe.swift
